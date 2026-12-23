@@ -39,7 +39,47 @@
     return () => { stopped = true; };
   }
 
-  /* ---- the name on the front page ---- */
+  // Run step(0..1) for some milliseconds. Returns a way to stop it.
+  function over(ms, step, done) {
+    let start = null, stopped = false;
+    const tick = now => {
+      if (stopped) return;
+      start ??= now;
+      const t = Math.min(1, (now - start) / ms);
+      step(t);
+      t < 1 ? requestAnimationFrame(tick) : done && done();
+    };
+    requestAnimationFrame(tick);
+    return () => { stopped = true; };
+  }
+
+  // Spider Bot from above, facing left. Three feet stay planted while the other three step, like the real gait.
+  function spider(svg) {
+    const make = (tag, cls, box) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); e.setAttribute("class", cls); box.append(e); return e; };
+    const g = make("g", "bot", svg), REACH = 2.3;
+    svg.insertBefore(g, svg.querySelector(".plotter"));
+    const legs = [-1, 0, 1].flatMap(row => [-1, 1].map(side => ({
+      hip: [row * 3.3, side * 2.2], foot: [row * 8.2, side * (row ? 6.5 : 7.3)], half: (row + (side + 1) / 2) & 1 ? .5 : 0,
+      lines: ["claw", "leg", "bone"].map(c => make("path", c, g)), joints: [0, 1].map(() => make("circle", "joint", g))
+    })));
+    make("path", "body", g).setAttribute("d", "M-2.6 -3H2.6L4.7 -1.5V1.5L2.6 3H-2.6L-4.7 1.5V-1.5Z");
+    const eye = make("circle", "joint", g); eye.setAttribute("cx", -4); eye.setAttribute("r", .42);
+    return {
+      g,
+      pose(x, y, walked) {
+        g.setAttribute("transform", `translate(${x} ${y})`);
+        for (const l of legs) {
+          const u = (((walked / (4 * REACH) + l.half) % 1) + 1) % 1, swing = u >= .5, v = swing ? (u - .5) * 2 : u * 2;
+          const step = swing ? REACH - 2 * REACH * (v * v * (3 - 2 * v)) : -REACH + 2 * REACH * v, lift = swing ? 1 - .1 * Math.sin(Math.PI * v) : 1;
+          const [hx, hy] = l.hip, fx = l.foot[0] + step, fy = l.foot[1] * lift, at = k => [hx + (fx - hx) * k, hy + (fy - hy) * k];
+          l.lines.forEach((p, i) => p.setAttribute("d", `M${hx} ${hy}L${at(i ? .74 : 1)}`));
+          l.joints.forEach((c, i) => { const [a, b] = at(.42 + i * .32); c.setAttribute("cx", a); c.setAttribute("cy", b); c.setAttribute("r", .5); });
+        }
+      }
+    };
+  }
+
+  /* ---- the name on the front page: Spider Bot brings the plotter in, and the plotter writes ---- */
   const scenes = all(".scene").map(svg => {
     const p = plotter(svg), park = [p.hx - 6, p.hy];
     const paths = all(".ink path", svg).map(el => {
@@ -47,21 +87,34 @@
       return { el, len: el.getTotalLength(), x: m ? m.e : 0, y: m ? m.f : 0 };
     });
     const at = (s, t) => { const q = s.el.getPointAtLength(s.len * t); return [q.x + s.x, q.y + s.y]; };
-    let stop;
+    const rig = svg.querySelector(".plotter"), put = (dx, size) => rig.setAttribute("transform", `translate(${p.hx + dx} ${p.hy}) scale(${size})`);
+    let stops = [];
+    const halt = () => { stops.forEach(f => f()); stops = []; svg.querySelector(".bot")?.remove(); put(0, 1); p.to(...park, false); };
+    const clear = () => paths.forEach(s => { s.el.style.visibility = "hidden"; });
     p.to(...park, false);
     return {
       svg,
       play() {
-        stop && stop();
+        halt(); clear();
+        const bot = spider(svg), box = svg.getBoundingClientRect(), unit = box.width / svg.viewBox.baseVal.width;
+        const away = (innerWidth - box.left) / unit - p.hx + 10, ms = Math.min(1700, Math.max(850, away * 29));
+        const walk = d => { bot.pose(p.hx + d, p.hy, away - d); return d; };
+        put(walk(away), 1.07);
+        stops.push(over(ms, t => put(walk(away * (1 - t) * (1 - t * .35)), 1.07), () =>
+          stops.push(over(300, t => put(0, 1.07 - .07 * t * t), () => {
+            this.write();
+            stops.push(over(ms * .8, t => walk(away * t * t * (1.6 - .6 * t)), () => bot.g.remove()));
+          }))));
+      },
+      write() {
         let from = park;
         const moves = paths.flatMap(s => {
           const a = at(s, 0), hop = { from, to: a, len: Math.max(1, Math.hypot(a[0] - from[0], a[1] - from[1]) * .45) };
           from = at(s, 1);
-          s.el.style.visibility = "hidden";
           return [hop, { s, len: Math.max(.6, s.len) }];
         });
         moves.push({ from, to: park, len: 9 });
-        stop = draw(moves, 62, (m, t) => {
+        stops.push(draw(moves, 80, (m, t) => {
           if (m.s) {
             const { el, len } = m.s;
             el.style.visibility = "";
@@ -71,7 +124,7 @@
             const e = t * t * (3 - 2 * t);
             p.to(m.from[0] + (m.to[0] - m.from[0]) * e, m.from[1] + (m.to[1] - m.from[1]) * e, false);
           }
-        });
+        }));
       }
     };
   });
@@ -80,7 +133,9 @@
     const again = document.querySelector(".again");
     again.hidden = false;
     again.onclick = play;
-    if (!calm) play();
+    // Play when someone arrives or reloads, not each time they come back from a project page.
+    const how = performance.getEntriesByType("navigation")[0]?.type, inside = document.referrer.startsWith(location.origin + "/");
+    if (!calm && how !== "back_forward" && (how === "reload" || !inside)) play();
   }
 
   /* ---- silent clips: play only on screen, with a pause button ---- */
