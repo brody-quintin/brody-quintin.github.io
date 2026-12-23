@@ -6,14 +6,17 @@
   // The plotter: a hub that turns, and a screw through it that slides the pen in and out.
   function plotter(svg) {
     const [hx, hy] = svg.dataset.hub.split(" ").map(Number);
-    const arm = svg.querySelector(".arm"), rod = svg.querySelector(".rod"), nib = svg.querySelector(".nib");
+    const arm = svg.querySelector(".arm"), rod = svg.querySelector(".rod"), nib = svg.querySelector(".nib"), ring = svg.querySelector(".ring");
+    const side = -nib.getAttribute("cy"), turned = svg.closest(".pad") ? 90 : 0;      // the pen sits beside the screw, not on it
     return {
-      hx, hy,
+      hx, hy, side,
       to(x, y, down) {
-        const dx = x - hx, dy = y - hy, r = Math.hypot(dx, dy), a = Math.atan2(dy, dx) * 180 / Math.PI;
-        arm.setAttribute("transform", `rotate(${a - 180})`);
+        const dx = x - hx, dy = y - hy, r = Math.sqrt(Math.max(1, dx * dx + dy * dy - side * side));
+        const a = (Math.atan2(dy, dx) - Math.atan2(-side, -r)) * 180 / Math.PI - turned;
+        arm.setAttribute("transform", `rotate(${a})`);
+        ring.setAttribute("transform", `rotate(${a + r * 7})`);
         rod.setAttribute("transform", `translate(${-r} 0)`);
-        nib.setAttribute("r", down ? .5 : .28);
+        nib.setAttribute("r", down ? .46 : .22);
         return { a, r };
       }
     };
@@ -81,7 +84,7 @@
 
   /* ---- the name on the front page: Spider Bot brings the plotter in, and the plotter writes ---- */
   const scenes = all(".scene").map(svg => {
-    const p = plotter(svg), park = [p.hx - 6, p.hy];
+    const p = plotter(svg), park = [p.hx - 7.9, p.hy - p.side];
     const paths = all(".ink path", svg).map(el => {
       const m = el.transform.baseVal.consolidate()?.matrix;
       return { el, len: el.getTotalLength(), x: m ? m.e : 0, y: m ? m.f : 0 };
@@ -183,7 +186,7 @@
     const dials = all(".motors svg path", pad), say = pad.querySelector("p");
     let d = "", pos = [48, 18], last = null, pen = false, stop = null, idle;
     const move = (x, y, down) => {
-      const dx = x - p.hx, dy = Math.min(-5, y - p.hy), k = Math.min(1, 54 / Math.hypot(dx, dy));
+      const dx = x - p.hx, dy = Math.min(-7, y - p.hy), k = Math.min(1, 54 / Math.hypot(dx, dy));
       x = Math.min(94, Math.max(2, p.hx + dx * k)); y = Math.max(2, p.hy + dy * k);
       if (down) { d += `${pen ? "L" : "M"}${x.toFixed(2)} ${y.toFixed(2)}`; ink.setAttribute("d", d); }
       pen = down; pos = [x, y];
@@ -213,7 +216,7 @@
       const turn = { ArrowLeft: -1, ArrowRight: 1 }[e.key], slide = { ArrowUp: 1, ArrowDown: -1 }[e.key];
       if (!turn && !slide) return;
       e.preventDefault(); halt();
-      const a = Math.atan2(pos[1] - p.hy, pos[0] - p.hx) + (turn || 0) * .035, r = Math.max(6, Math.hypot(pos[0] - p.hx, pos[1] - p.hy) + (slide || 0));
+      const a = Math.atan2(pos[1] - p.hy, pos[0] - p.hx) + (turn || 0) * .035, r = Math.max(7.5, Math.hypot(pos[0] - p.hx, pos[1] - p.hy) + (slide || 0));
       if (!pen) move(...pos, true);
       move(p.hx + r * Math.cos(a), p.hy + r * Math.sin(a), true);
     });

@@ -28,11 +28,6 @@ main{max-width:1360px;margin:auto;padding:0 var(--side)}
 .pen path,.scene .ink path,.scene .guide path{fill:none;stroke:currentColor;stroke-width:.92;stroke-linecap:round;stroke-linejoin:round}
 .scene{color:var(--pen);width:100%;overflow:visible;stroke-linecap:round}
 .scene .guide{color:var(--guide)}
-.plotter path,.plotter circle{fill:none;stroke-linecap:butt}
-.screw{stroke:var(--steel);stroke-width:.95}
-.thread{stroke:#fff;stroke-width:.95;stroke-dasharray:.14 .42}
-.plotter .hub,.plotter .tip{fill:#fff;stroke:var(--ink);stroke-width:.24}
-.plotter .nib{fill:var(--pen)}
 .bot path{stroke:var(--ink);stroke-linecap:round;stroke-linejoin:round}
 .bot .claw{fill:none;stroke-width:.4}.bot .leg{fill:none;stroke-width:.98}.bot .bone{fill:none;stroke:#fff;stroke-width:.58}
 .bot .body{fill:#fff;stroke-width:.26}.bot .joint{fill:var(--pen);stroke:var(--ink);stroke-width:.17}
@@ -135,7 +130,6 @@ th{font-weight:650}
 
 .pad>svg{width:100%;border:1px solid var(--line);cursor:crosshair;touch-action:none}
 .drawn{fill:none;stroke:var(--pen);stroke-width:.62;stroke-linecap:round;stroke-linejoin:round}
-.pad .screw,.pad .thread{stroke-width:.8}
 .motors{display:grid;grid-template-columns:auto auto 1fr auto;gap:12px 26px;align-items:center;margin-top:14px}
 .motors>div{display:flex;align-items:center;gap:10px;font-weight:650}
 .motors svg{width:44px;height:44px}.motors circle{fill:#fff;stroke:var(--ink);stroke-width:1}.motors path{stroke:var(--pen);stroke-width:2.2;stroke-linecap:round}
